@@ -36,17 +36,19 @@ export type RenderParameters = {
   theme: ColorTheme;
 };
 
+const FONT_FAMILY = `'Pretendard', sans-serif`;
+
 /** 기본 해상도에서 표시 캔버스 폭 상한 */
 const MAX_DISPLAY_WIDTH = 1920;
 /** High 해상도에서 캔버스 긴 변 상한 (물리 픽셀) */
 const HIGH_MAX_LONG_SIDE = 1920;
 
 /**
- * - default: 화면 절반 크기 씬 캔버스에 그린 뒤 표시 캔버스(폭 최대 1920)로 늘려 복사
- * - high: 캔버스 하나를 화면 픽셀 크기로 두고 바로 그린다. 긴 변 최대 1920
- * - ultra: high 와 같지만 상한 없이 창 크기 × devicePixelRatio
+- - default: 화면 절반 크기 씬 캔버스에 그린 뒤 표시 캔버스(폭 최대 1920)로 늘려 복사
+- - high: 캔버스 하나를 화면 픽셀 크기로 두고 바로 그린다. 긴 변 최대 1920
+- - ultra: high 와 같지만 상한 없이 창 크기 × devicePixelRatio
  *
- * 세 모드 모두 논리 좌표계(width/height)는 같다. 구도·UI 크기·입력 좌표는 그대로이고 선명도만 다르다
+- 세 모드 모두 논리 좌표계(width/height)는 같다. 구도·UI 크기·입력 좌표는 그대로이고 선명도만 다르다
  */
 export type RenderResolution = 'default' | 'high' | 'ultra';
 const WINNER_TEXT_OFFSET = 30;
@@ -88,6 +90,7 @@ export class RouletteRenderer {
   private _adBlurScale = 1;
 
   protected _images: { [key: string]: HTMLImageElement } = {};
+  private _bgImage: HTMLImageElement | null = null;
   protected _theme: ColorTheme = Themes.dark;
   private _ad: RoundAd | null = null;
   private _adImageCache: Map<string, HTMLImageElement> = new Map();
@@ -237,6 +240,12 @@ export class RouletteRenderer {
       })()
     );
 
+    loadPromises.push(
+      (async () => {
+        this._bgImage = await this._loadImage(new URL('../assets/images/bg-roulette.jpg', import.meta.url).toString());
+      })()
+    );
+
     await Promise.all(loadPromises);
   }
 
@@ -373,11 +382,32 @@ export class RouletteRenderer {
     this.ctx.fillStyle = this._theme.background;
     this.ctx.fillRect(0, 0, this.width, this.height);
 
+    if (this._bgImage && this._bgImage.complete && this._bgImage.naturalWidth > 0) {
+      const imgRatio = this._bgImage.naturalWidth / this._bgImage.naturalHeight;
+      const viewRatio = this.width / this.height;
+      let drawW = this.width;
+      let drawH = this.height;
+      let drawX = 0;
+      let drawY = 0;
+
+      if (imgRatio > viewRatio) {
+        drawW = this.height * imgRatio;
+        drawX = (this.width - drawW) / 2;
+      } else {
+        drawH = this.width / imgRatio;
+        drawY = (this.height - drawH) / 2;
+      }
+
+      this.ctx.drawImage(this._bgImage, drawX, drawY, drawW, drawH);
+      this.ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      this.ctx.fillRect(0, 0, this.width, this.height);
+    }
+
     this.ctx.save();
     this.ctx.scale(initialZoom, initialZoom);
     this.ctx.textAlign = 'left';
     this.ctx.textBaseline = 'top';
-    this.ctx.font = '0.4pt sans-serif';
+    this.ctx.font = `0.4pt ${FONT_FAMILY}`;
     this.ctx.lineWidth = 3 / (renderParameters.camera.zoom + initialZoom);
     renderParameters.camera.renderScene(this.ctx, { x: this.width, y: this.height }, () => {
       this.renderAdBoards(renderParameters.stage);
@@ -494,9 +524,9 @@ export class RouletteRenderer {
   }
 
   /**
-   * 여러명 모드에서 확정된 당첨자를 좌측 상단에 상시 표시한다.
-   * 우측은 랭킹 리스트가 구슬 수만큼 내려오므로 겹친다. 좌측은 미니맵이 세로로 긴
-   * 스트립이라 그 오른쪽에 붙인다.
+- 여러명 모드에서 확정된 당첨자를 좌측 상단에 상시 표시한다.
+- 우측은 랭킹 리스트가 구슬 수만큼 내려오므로 겹친다. 좌측은 미니맵이 세로로 긴
+- 스트립이라 그 오른쪽에 붙인다.
    */
   private renderWinnerProgress({ winners, winnerRange, result, theme }: RenderParameters) {
     const { start, end } = winnerRange;
@@ -509,9 +539,9 @@ export class RouletteRenderer {
     const lineHeight = Math.min(24, Math.max(14, h * 0.042));
     const pad = lineHeight * 0.6;
     const rankWidth = lineHeight * 1.9;
-    const headerFont = `bold ${lineHeight * 0.7}px sans-serif`;
-    const rankFont = `${lineHeight * 0.6}px sans-serif`;
-    const nameFont = `bold ${lineHeight * 0.72}px sans-serif`;
+    const headerFont = `bold ${lineHeight * 0.7}px ${FONT_FAMILY}`;
+    const rankFont = `${lineHeight * 0.6}px ${FONT_FAMILY}`;
+    const nameFont = `bold ${lineHeight * 0.72}px ${FONT_FAMILY}`;
 
     // 확정 전에는 골인한 당첨자만, 확정 후에는 최종 명단(조기 확정분 포함)을 쓴다
     const confirmed = result ?? winners.slice(start, end + 1);
@@ -623,7 +653,7 @@ export class RouletteRenderer {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
     ctx.fillStyle = theme.winnerText;
-    ctx.font = `bold ${lineHeight * 1.1}px sans-serif`;
+    ctx.font = `bold ${lineHeight * 1.1}px ${FONT_FAMILY}`;
     ctx.fillText(`Winners (${winners.length})`, w / 2, panelY + titleHeight / 2);
 
     // 버튼 중심을 팝업 우상단 꼭지점에 맞춰 걸쳐놓는다. 뒤가 비치지 않게 불투명하게 채우되,
@@ -644,12 +674,12 @@ export class RouletteRenderer {
 
       ctx.textAlign = 'right';
       ctx.fillStyle = theme.winnerText;
-      ctx.font = `${lineHeight * 0.6}px sans-serif`;
+      ctx.font = `${lineHeight * 0.6}px ${FONT_FAMILY}`;
       ctx.fillText(`#${winnerRange.start + i + 1}`, x + rankWidth * 0.8, y);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = `hsl(${marble.hue} 100% ${theme.marbleLightness}%)`;
-      ctx.font = `bold ${lineHeight * 0.75}px sans-serif`;
+      ctx.font = `bold ${lineHeight * 0.75}px ${FONT_FAMILY}`;
       ctx.fillText(marble.name, x + rankWidth, y);
       ctx.restore();
     });
@@ -686,7 +716,7 @@ export class RouletteRenderer {
     this.ctx.fillStyle = theme.winnerText;
     this.ctx.strokeStyle = theme.winnerOutline;
 
-    this.ctx.font = 'bold 48px sans-serif';
+    this.ctx.font = `bold 48px ${FONT_FAMILY}`;
     this.ctx.textAlign = 'right';
     this.ctx.lineWidth = 4;
     const textRightX = marbleCenterX - marbleSize / 2 - 20;
@@ -695,7 +725,7 @@ export class RouletteRenderer {
     }
 
     this.ctx.fillText('Winner', textRightX, this.height - 120 + WINNER_TEXT_OFFSET);
-    this.ctx.font = 'bold 72px sans-serif';
+    this.ctx.font = `bold 72px ${FONT_FAMILY}`;
     this.ctx.fillStyle = `hsl(${winner.hue} 100% ${theme.marbleLightness})`;
     if (theme.winnerOutline) {
       this.ctx.strokeText(winner.name, textRightX, this.height - 55 + WINNER_TEXT_OFFSET);
