@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
-  <script defer src="https://umami.lazygyu.net/script.js"
-          data-website-id="205aee0d-30b6-4c69-a053-0c72c8377be0"></script>
+  <meta name="robots" content="noindex, nofollow">
 
-  <title>Marble Roulette 마블룰렛</title>
+  <title>구슬 추첨기</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="apple-touch-icon" sizes="57x57" href="assets/apple-icon-57x57.png">
   <link rel="apple-touch-icon" sizes="60x60" href="assets/apple-icon-60x60.png">
@@ -28,26 +27,23 @@
   <meta name="theme-color" content="#ffffff">
 
   <meta name="description" content="구슬을 굴려 당첨자를 뽑는 추첨기">
-  <meta property="og:url" content="https://lazygyu.github.io/roulette/">
-  <meta property="og:title" content="Marble Roulette">
-  <meta property="og:description" content="마블 룰렛 공식 사이트">
-  <meta property="og:site_name" content="lazygyu.github.io">
-  <meta property="og:type" content="website">
 
-  <link rel='stylesheet' href='assets/style.scss' />
+  <!-- 웹폰트 불러오기 (기본: Pretendard) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="assets/style.scss" />
+  <style>
+    body, button, input, textarea, select, h1, h2, h3, span, div {
+      font-family: 'Pretendard', sans-serif !important;
+    }
+    /* 혹시 src/index.ts 내부에서 생성하는 배너 광고 영역이 있다면 강제로 숨김 */
+    #ad-container, .ad-container, .ads, [id*="ads"], [class*="ad-banner"] {
+      display: none !important;
+    }
+  </style>
 </head>
 <body>
 <script type="module" src="./src/index.ts"></script>
 <script type="text/javascript">
-  window.dataLayer = window.dataLayer || [];
-
-  function gtag() {
-    dataLayer.push(arguments);
-  }
-
-  gtag('js', new Date());
-  gtag('config', 'G-5899C1DJM0');
-
   function getNames() {
     const value = document.querySelector('#in_names').value.trim();
     return value.split(/[,\r\n]/g).map(v => v.trim()).filter(v => !!v);
@@ -76,8 +72,6 @@
     applyWinnerSetting();
   }
 
-  // 구슬 수가 바뀔 때마다 다시 호출된다. 범위 클리핑은 roulette이 하고, 잘린 결과를 input에 되돌려 쓴다.
-  // edited는 사용자가 방금 고친 범위 input('start' | 'end')
   function applyWinnerSetting(edited) {
     const rankInput = document.querySelector('#in_winningRank');
     const startInput = document.querySelector('#in_rangeStart');
@@ -95,7 +89,6 @@
       case 'multi':
         start = parseInt(startInput.value, 10) || 1;
         end = parseInt(endInput.value, 10) || 1;
-        // 뒤집힌 범위는 방금 고친 쪽을 존중하고 반대쪽을 따라오게 한다
         if (end < start) {
           if (edited === 'end') {
             start = end;
@@ -110,7 +103,6 @@
 
     window.roulette.setWinnerRange(start - 1, end - 1);
     const clipped = window.roulette.getWinnerRange();
-    // 범위 input은 여러명 모드일 때만 건드린다. 다른 모드가 덮어쓰면 사용자가 넣어둔 범위가 날아간다
     if (winnerType === 'multi') {
       startInput.value = clipped.start + 1;
       endInput.value = clipped.end + 1;
@@ -130,7 +122,6 @@
     applyWinnerSetting(edited);
   }
 
-
   let ready = false;
   let winnerType = 'first';
 
@@ -140,11 +131,12 @@
 
   function initialize() {
     if (!window.roulette || !window.roulette.isReady) {
-      console.log('does not loaded yet');
       setTimeout(initialize, 100);
       return;
     }
-    console.log('initializing start');
+
+    // src/index.ts가 만든 광고 객체 무력화
+    window.ads = null;
 
     const urlParams = new URLSearchParams(window.location.search);
     const namesFromUrl = urlParams.get('names');
@@ -198,34 +190,9 @@
 
     document.querySelector('#btnStart').addEventListener('click', () => {
       if (!ready) return;
-      gtag && gtag('event', 'start', {
-        'event_category': 'roulette',
-        'event_label': 'start',
-        'value': window.roulette.getCount(),
-      });
-      const names = getNames();
-      const marbles = names.map(n => {
-        const p = parseName(n);
-        return { name: p.name, count: p.count };
-      });
-      if (typeof umami !== 'undefined') {
-        const currentMap = window.roulette.getCurrentMap();
-        umami.track('start', {
-          count: window.roulette.getCount(),
-          // 받은 맵은 제목이 사람마다 제각각이라 id 로 모은다
-          map: currentMap ? (currentMap.id.startsWith('community:') ? currentMap.id : currentMap.title) : 'unknown',
-        });
-        marbles.forEach(m => {
-          umami.track('marble', { name: m.name, count: m.count });
-        });
-      }
       document.querySelector('#settings').classList.add('hide');
-      window.reportMapPlay && window.reportMapPlay();
-      if (window.ads) {
-        window.ads.beginRound(() => window.roulette.start());
-      } else {
-        window.roulette.start();
-      }
+      // 광고 없이 즉시 시작
+      window.roulette.start();
     });
 
     document.querySelector('#chkAutoRecording').addEventListener('change', (e) => {
@@ -259,7 +226,7 @@
 
     window.roulette.addEventListener('goal', () => {
       ready = false;
-      if (window.ads) window.ads.showResult();
+      // 결과 광고(window.ads.showResult) 제거됨
       setTimeout(() => {
         document.querySelector('#settings').classList.remove('hide');
       }, 3000);
@@ -279,43 +246,7 @@
 
     document.querySelector('#btnShuffle').click();
 
-    // 기본 맵 + 맵 공유마당에서 받은 맵. 선택 기억과 ?installMap= 설치도 여기서 한다.
-    // 맵을 바꾸면 살아남은 구슬에서 이름을 뽑아 재구성하는데, 골인한 구슬이 사라지고
-    // 무게(/n)도 날아가므로 원본인 이름 입력창에서 다시 채운다
     window.initMapSelector(getReady, simpleToast);
-
-    // const checkDonateButtonLoaded = () => {
-    //   const btn = document.querySelector('span.bmc-btn-text');
-    //   if (!btn) {
-    //     setTimeout(checkDonateButtonLoaded, 100);
-    //   } else {
-    //     console.log('donation button has been loaded');
-    //     btn.setAttribute('data-trans', '');
-    //     window.translateElement(btn);
-    //   }
-    // };
-    // setTimeout(checkDonateButtonLoaded, 100);
-
-    const currentNotice = 9;
-    const noticeKey = 'lastViewedNotification';
-
-    const closeNotice = () => {
-      document.querySelector('#notice').style.display = 'none';
-      localStorage.setItem(noticeKey, currentNotice.toString());
-    };
-
-    const openNotice = () => {
-      console.log('openNotice');
-      document.querySelector('#notice').style.display = 'flex';
-    };
-
-    document.querySelector('#closeNotice').addEventListener('click', () => {
-      closeNotice();
-    });
-
-    document.querySelector('#btnNotice').addEventListener('click', () => {
-      openNotice();
-    });
 
     function simpleToast(msg) {
       const toast = document.createElement('div');
@@ -323,7 +254,6 @@
       toast.innerHTML = msg;
 
       if (window.translateElement) {
-        console.log('try to translate');
         window.translateElement(toast);
       }
 
@@ -332,19 +262,9 @@
         document.body.removeChild(toast);
       }, 1200);
     }
-
-    const checkNotice = () => {
-      const lastViewed = localStorage.getItem(noticeKey);
-      console.log('lastViewed', lastViewed);
-      if (lastViewed === null || Number(lastViewed) < currentNotice) {
-        openNotice();
-      }
-    };
-
-    checkNotice();
   }
 </script>
-<h1 class="sr-only">Marble Roulette™ 마블 룰렛™ - 랜덤 추첨기</h1>
+<h1 class="sr-only">구슬 추첨기</h1>
 <div id="settings" class="settings">
   <div class="right">
     <button id="btnToggleSettings" class="btn-toggle-settings">
@@ -353,7 +273,7 @@
     </button>
     <div class="collapsible-rows collapsed">
       <div class="row">
-        <label for='sltMap'>
+        <label for="sltMap">
           <i class="icon map"></i>
           <span data-trans>Map</span>
         </label>
@@ -364,15 +284,15 @@
         </div>
       </div>
       <div class="row row-toggles">
-        <div class='toggle-item'>
-          <label for='chkAutoRecording'>
+        <div class="toggle-item">
+          <label for="chkAutoRecording">
             <i class="icon record"></i>
             <span data-trans>Recording</span>
           </label>
           <input type="checkbox" id="chkAutoRecording" />
         </div>
-        <div class='toggle-item'>
-          <label for='chkSkill'>
+        <div class="toggle-item">
+          <label for="chkSkill">
             <i class="icon bomb"></i>
             <span data-trans>Using skills</span>
           </label>
@@ -416,13 +336,6 @@
     <h3 data-trans>Enter names below</h3>
     <textarea id="in_names" placeholder="Input names separated by commas or line feed here" data-trans="placeholder">수박*2,키위*2,귤*2</textarea>
     <div class="actions">
-      <button id="btnNotice">
-        <i class="icon megaphone"></i>
-      </button>
-      <a href='https://marblerouletteshop.com' target='_blank' id="btnShop" class='btn' title='MarbleRoulette Shop'>
-        <i class="icon shop"></i>
-        <span>Shop</span>
-      </a>
       <div class="sep"></div>
       <button id="btnShuffle">
         <i class="icon shuffle"></i>
@@ -435,25 +348,7 @@
     </div>
   </div>
 </div>
-<div id="notice">
-  <h2>Notice</h2>
-  <div class="notice-body">
-    <h3>고해상도 화면을 지원합니다</h3>
-    <p>
-      설정의 "해상도"에서 화면을 더 선명하게 그릴 수 있습니다.<br />
-      <b>기본</b>은 지금까지와 같고, <b>High</b>는 최대 1920 해상도, <b>Ultra</b>는 화면 해상도 그대로 그립니다.
-      해상도를 바꿔도 맵 구도와 화면 배치는 그대로입니다.
-    </p>
-    <p>
-      해상도를 높이면 <b>녹화 파일의 용량이 커질 수 있습니다.</b>
-      4K 같은 고해상도 화면에서 Ultra 로 녹화하면 특히 커지니, 녹화 파일을 공유하실 때는 참고해 주세요.
-    </p>
-  </div>
-  <div class="notice-action">
-    <button id="closeNotice" data-trans>Close</button>
-  </div>
-</div>
-<div class="copyright">&copy; 2022-2026. 마블 룰렛™ by <a href="https://lazygyu.net" target="_blank">lazygyu</a> | <a href="https://marblerouletteshop.com/advertise" target="_blank">광고문의</a>
+<div class="copyright">Based on open-source project by <a href="https://lazygyu.net" target="_blank">lazygyu</a> (MIT License)
 </div>
 </body>
 </html>
